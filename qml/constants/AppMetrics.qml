@@ -51,6 +51,7 @@ QtObject {
     // Player
     readonly property int playerHeight: 104
     readonly property int playerButtonsSize: 40
+    readonly property int playerPlaybackHandleSize: 15
 
     // Text
     readonly property int fontSizeSmall: 12

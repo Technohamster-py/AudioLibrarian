@@ -16,6 +16,54 @@ Item {
     property var selectedArtist: null
     readonly property bool showingAlbums: albumsOnly || selectedArtist !== null
     readonly property var cards: albumsOnly ? allAlbums : selectedArtist ? selectedArtist.albums : artists
+    property var artistReturnPosition: null
+    property var albumReturnPosition: null
+
+    function openCard(card) {
+        const position = {name: card.name, artist: card.artist,
+                          index: cards.findIndex(item => item.name === card.name
+                                                 && item.artist === card.artist)}
+        if (showingAlbums) {
+            albumReturnPosition = position
+            selectedAlbum = card
+        } else {
+            artistReturnPosition = position
+            albumReturnPosition = null
+            selectedArtist = card
+        }
+    }
+
+    function restoreCardPosition() {
+        if (selectedAlbum !== null || !grid.visible)
+            return
+
+        grid.forceLayout()
+        const position = showingAlbums ? albumReturnPosition : artistReturnPosition
+        if (!position || cards.length === 0) {
+            grid.positionViewAtBeginning()
+            return
+        }
+
+        let index = cards.findIndex(card => card.name === position.name
+                                   && (!showingAlbums || card.artist === position.artist))
+        if (index < 0)
+            index = Math.min(Math.max(0, position.index), cards.length - 1)
+
+        // Section headings and incomplete rows make card and ListView indexes differ.
+        const card = cards[index]
+        for (let row = 0; row < grid.model.length; ++row) {
+            if (grid.model[row].cards.some(item => item.name === card.name
+                                          && item.artist === card.artist)) {
+                grid.positionViewAtIndex(row, ListView.Contain)
+                // Newly created rows refine ListView's height estimate near the end.
+                grid.forceLayout()
+                grid.positionViewAtIndex(row, ListView.Contain)
+                return
+            }
+        }
+    }
+
+    onSelectedAlbumChanged: Qt.callLater(restoreCardPosition)
 
     readonly property string alphabet: "#ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
     readonly property var availableLetters: {
@@ -253,6 +301,7 @@ Item {
         RowLayout {
             Button {
                 id: backButton
+                objectName: "backButton"
                 visible: root.selectedArtist !== null || root.selectedAlbum !== null
                 text: qsTr("Back")
                 highlighted: true
@@ -279,6 +328,7 @@ Item {
         }
         ListView {
             id: grid
+            objectName: "cardsView"
             visible: root.selectedAlbum === null
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -286,7 +336,7 @@ Item {
             readonly property int cardWidth: 210
             readonly property int columns: Math.max(1, Math.floor(width / cardWidth))
             model: root.cardRows(root.cards, columns)
-            onModelChanged: positionViewAtBeginning()
+            onModelChanged: Qt.callLater(root.restoreCardPosition)
             ScrollBar.vertical: ScrollBar {}
             delegate: Item {
                 required property var modelData
@@ -313,20 +363,14 @@ Item {
                     Repeater {
                         model: modelData.cards
                         delegate: LibraryCard {
+                            objectName: "libraryCard"
                             required property var modelData
                             width: grid.cardWidth
                             height: width
                             coverSource: modelData.cover
                             title: modelData.name || (root.showingAlbums ? qsTr("Unknown album") : qsTr("Unknown artist"))
-                            subtitle: root.showingAlbums
-                                      ? qsTr("Tracks: %1").arg(modelData.tracks)
-                                      : qsTr("Albums: %1 · Tracks: %2").arg(modelData.albums.length).arg(modelData.tracks)
-                            onActivated: {
-                                if (root.showingAlbums)
-                                    root.selectedAlbum = modelData
-                                else
-                                    root.selectedArtist = modelData
-                            }
+                            subtitle: modelData.albums ? qsTr("Albums: %1 · Tracks: %2").arg(modelData.albums.length).arg(modelData.tracks) : qsTr("Tracks: %1").arg(modelData.tracks)
+                            onActivated: root.openCard(modelData)
                             onContextMenuRequested: {
                                 menu.popup()
                             }
