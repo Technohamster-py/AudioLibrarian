@@ -38,6 +38,7 @@ QtObject {
     // Player palette
     readonly property color playerBackground: panel
     readonly property color playerForeground: textPrimary
+    readonly property color playerHandle: accentSecondary
 
     // Editor palette
     readonly property color editorBackground: background
